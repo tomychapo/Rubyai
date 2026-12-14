@@ -21,7 +21,8 @@ export default {
     if (url.pathname !== "/api/chat") return json({ error: "Not found." }, 404);
     if (request.method !== "POST") return json({ error: "Use POST." }, 405);
     if (request.headers.get("Origin") !== url.origin) return json({ error: "Open Ruby from her own site." }, 403);
-    if (!env.GEMINI || !env.RUBY_ACCESS_CODE || !env.CHAT_LIMIT) {
+    const geminiKey = env.GEMINI_API_KEY || env.GEMINI;
+    if (!geminiKey || !env.RUBY_ACCESS_CODE || !env.CHAT_LIMIT) {
       return json({ error: "Ruby’s server setup is incomplete." }, 503);
     }
     const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -66,7 +67,7 @@ export default {
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI },
+          headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: instruction }] },
             contents,
