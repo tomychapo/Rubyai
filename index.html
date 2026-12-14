@@ -1,11 +1,108 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#241336"><link rel="manifest" href="manifest.webmanifest"><title>Ruby AI</title><style>
-body{margin:0;background:#160e24;color:#f7eefc;font:16px -apple-system,BlinkMacSystemFont,sans-serif}header{padding:22px;background:#29173e;font-size:24px;font-weight:700}small{display:block;font-size:12px;color:#cdbbd8;font-weight:400}.chat{height:65vh;overflow:auto;padding:18px}.bubble{padding:12px 15px;border-radius:16px;margin:10px 0;max-width:85%;background:#34234b}.me{background:#65458b;margin-left:auto}footer{display:flex;gap:8px;padding:12px}input{flex:1;min-width:0;border:0;border-radius:12px;padding:14px}button{background:#a679db;border:0;border-radius:12px;padding:12px;font-weight:700}label{font-size:12px;margin:0 16px}</style></head><body><header>💜 Ruby AI<small>Your personal assistant • prototype</small></header><div id="chat" class="chat"></div><label><input id="speak" type="checkbox" checked> Speak replies aloud</label><footer><button id="mic" aria-label="Speak">🎙️</button><input id="msg" placeholder="Talk to Ruby..."><button id="send">Send</button></footer><script>
-const box=document.getElementById('chat'),input=document.getElementById('msg');
-let history=JSON.parse(localStorage.getItem('ruby-history')||'[]');
-function draw(){box.innerHTML='';history.forEach(x=>{let p=document.createElement('div');p.className='bubble '+(x.who==='You'?'me':'');p.textContent=x.who+': '+x.text;box.append(p)});box.scrollTop=box.scrollHeight}
-function add(who,text){history.push({who,text});localStorage.setItem('ruby-history',JSON.stringify(history));draw()}
-function reply(s){let t="I'm Ruby's first little prototype, Chapo. I can listen, speak and save this conversation on your phone, but my full AI brain isn't connected yet.";if(/hello|hey|hi/i.test(s))t="Hey Chapo! 💜 Ruby here. Ready for a yarn?";if(/remember/i.test(s))t="I save this chat on this device. Full searchable memory is a future upgrade.";add('Ruby',t);if(document.getElementById('speak').checked&&'speechSynthesis'in window){speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);u.lang='en-AU';speechSynthesis.speak(u)}}
-function send(){let s=input.value.trim();if(!s)return;input.value='';add('You',s);reply(s)}
-document.getElementById('send').onclick=send;input.onkeydown=e=>{if(e.key==='Enter')send()};
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let recognition;if(SR){recognition=new SR();recognition.lang='en-AU';recognition.onresult=e=>{input.value=e.results[0][0].transcript;send()};recognition.onerror=e=>add('Ruby','Microphone unavailable: '+e.error);document.getElementById('mic').onclick=()=>recognition.start()}else document.getElementById('mic').onclick=()=>add('Ruby','Speech recognition is not supported in this browser. You can type instead.');
-draw();if(!history.length)add('Ruby',"Hey Chapo! 💜 I'm your first Ruby prototype. Tap the microphone or type to chat.");</script></body></html>
+body{margin:0;background:#160e24;color:#f7eefc;font:16px -apple-system,BlinkMacSystemFont,sans-serif}header{padding:22px;background:#29173e;font-size:24px;font-weight:700}small{display:block;font-size:12px;color:#cdbbd8;font-weight:400}.chat{height:65vh;overflow:auto;padding:18px}.bubble{padding:12px 15px;border-radius:16px;margin:10px 0;max-width:85%;background:#34234b}.me{background:#65458b;margin-left:auto}footer{display:flex;gap:8px;padding:12px}input{flex:1;min-width:0;border:0;border-radius:12px;padding:14px}button{background:#a679db;border:0;border-radius:12px;padding:12px;font-weight:700}label{font-size:12px;margin:0 16px}details,#chat-status{margin:12px 16px}summary{cursor:pointer}details input{margin-top:8px}</style></head><body><header>💜 Ruby AI<small>Your personal assistant</small></header><div id="chat" class="chat"></div><label><input id="speak" type="checkbox" checked> Speak replies aloud</label><footer><button id="mic" aria-label="Speak">🎙️</button><input id="msg" maxlength="4000" placeholder="Talk to Ruby..."><button id="send">Send</button></footer><details><summary>Ruby access code</summary><input id="access-code" type="password" aria-label="Ruby access code" autocomplete="off"><p>Use your private Ruby access code. It is kept only while this page is open.</p></details><p id="chat-status" role="status"></p><script>
+const box = document.getElementById('chat');
+const input = document.getElementById('msg');
+const sendButton = document.getElementById('send');
+const accessCode = document.getElementById('access-code');
+const status = document.getElementById('chat-status');
+const chatUrl = 'https://rubyaibrain.tomychappo92.workers.dev/chat';
+
+let history = JSON.parse(localStorage.getItem('ruby-history') || '[]');
+let context = [];
+
+function draw() {
+  box.innerHTML = '';
+  history.forEach(entry => {
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble ' + (entry.who === 'You' ? 'me' : '');
+    bubble.textContent = entry.who + ': ' + entry.text;
+    box.append(bubble);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+
+function add(who, text) {
+  history.push({ who, text });
+  localStorage.setItem('ruby-history', JSON.stringify(history));
+  draw();
+}
+
+function speak(text) {
+  if (!document.getElementById('speak').checked || !('speechSynthesis' in window)) return;
+  const utterance = new SpeechSynthesisUtterance(text);
+  const australianVoices = speechSynthesis.getVoices().filter(voice =>
+    /^en[-_]au$/i.test(voice.lang));
+  utterance.lang = 'en-AU';
+  utterance.voice = australianVoices.find(voice => voice.default) || australianVoices[0] || null;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(utterance);
+}
+
+async function send() {
+  const message = input.value.trim();
+  if (!message || sendButton.disabled) return;
+  const code = accessCode.value.trim();
+  if (!code) {
+    status.textContent = 'Enter your Ruby access code first.';
+    accessCode.closest('details').open = true;
+    accessCode.focus();
+    return;
+  }
+
+  sendButton.disabled = true;
+  status.textContent = 'Ruby is thinking…';
+  try {
+    const response = await fetch(chatUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + code },
+      body: JSON.stringify({ message, history: context }),
+      signal: AbortSignal.timeout(30000)
+    });
+    if (response.status === 401 || response.status === 403) {
+      status.textContent = 'Check your Ruby access code and try again.';
+      return;
+    }
+    if (!response.ok) throw new Error('Chat request failed');
+    const result = await response.json();
+    if (typeof result.reply !== 'string' || !result.reply.trim()) throw new Error('Empty reply');
+
+    add('You', message);
+    add('Ruby', result.reply);
+    context = [...context, { role: 'user', text: message },
+      { role: 'model', text: result.reply }].slice(-12);
+    if (input.value.trim() === message) input.value = '';
+    status.textContent = '';
+    speak(result.reply);
+  } catch {
+    status.textContent = 'Ruby’s AI connection is unavailable. Your message is still here so you can retry.';
+  } finally {
+    sendButton.disabled = false;
+  }
+}
+
+sendButton.onclick = send;
+input.onkeydown = event => {
+  if (event.key === 'Enter') send();
+};
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const mic = document.getElementById('mic');
+if (SpeechRecognition) {
+  const recognition = new SpeechRecognition();
+  recognition.lang = 'en-AU';
+  recognition.onresult = event => {
+    input.value = event.results[0][0].transcript;
+    send();
+  };
+  recognition.onerror = event => {
+    status.textContent = 'Microphone unavailable: ' + event.error;
+  };
+  mic.onclick = () => recognition.start();
+} else {
+  mic.onclick = () => {
+    status.textContent = 'Speech recognition is unavailable in this browser. You can still type.';
+  };
+}
+draw();
+if (!history.length) add('Ruby', 'Hey Chapo! Tap the microphone or type to chat.');
+</script></body></html>
