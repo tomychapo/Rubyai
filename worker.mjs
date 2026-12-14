@@ -21,7 +21,7 @@ export default {
     if (url.pathname !== "/api/chat") return json({ error: "Not found." }, 404);
     if (request.method !== "POST") return json({ error: "Use POST." }, 405);
     if (request.headers.get("Origin") !== url.origin) return json({ error: "Open Ruby from her own site." }, 403);
-    const geminiKey = env.GEMINI_API_KEY || env.GEMINI;
+    const geminiKey = env.GEMINI_API_KEY || env.GEMINI || env.Geminiapikey;
     if (!geminiKey || !env.RUBY_ACCESS_CODE || !env.CHAT_LIMIT) {
       return json({ error: "Ruby’s server setup is incomplete." }, 503);
     }
